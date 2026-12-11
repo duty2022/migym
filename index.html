@@ -64,9 +64,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-o
 .bar b{display:block;height:100%;background:var(--lime)}
 input[type=text]{width:96px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--txt);font-size:18px}
 input[type=number]{width:96px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#000;color:var(--txt);font-size:18px}
-#sheet{position:fixed;left:0;right:0;bottom:0;background:#0d0d0d;border-top:2px solid var(--lime);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:5}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:#0d0d0d;border-top:2px solid var(--lime);padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
 #sheet .in{max-width:560px;margin:0 auto}
-#clock{font:italic 900 44px "Arial Black",Impact,sans-serif;min-width:140px}
+#clock{font:italic 900 32px "Arial Black",Impact,sans-serif;min-width:92px}
+#sheet .row{gap:8px;flex-wrap:nowrap}
+#sheet .ghost{padding:8px 10px;font-size:14px}
+#sheet .sub{font-size:13px;line-height:1.2}
+#opts{max-height:34vh;overflow-y:auto;margin-top:8px}
+#sheet:not(.open) #opts{display:none}
+#sheet .chips{margin-top:0}
+#sheet .chips button{padding:7px 11px;font-size:14px}
 #clock.fin{color:#fff;animation:p .5s 4}
 @keyframes p{50%{color:var(--lime)}}
 @media (prefers-reduced-motion:reduce){#clock.fin{animation:none}}
@@ -107,14 +114,16 @@ input[type=number]{width:96px;padding:10px;border-radius:10px;border:1px solid v
     <div id="clock">0:00</div>
     <div style="flex:1"><div class="sub" id="lbl">Descanso</div></div>
     <button class="ghost" id="m15">-15</button><button class="ghost" id="p15">+15</button>
-    <button class="ghost" id="skip">Listo</button>
+    <button class="ghost" id="skip">Listo</button><button class="ghost" id="gear" aria-label="Ajustes del temporizador" aria-expanded="false">⚙</button>
   </div>
+  <div id="opts">
   <div class="chips" id="presets"></div>
-  <div class="row" style="margin-top:10px">
+  <div class="row" style="margin-top:8px;flex-wrap:wrap">
     <input type="number" id="cust" min="5" max="900" inputmode="numeric" placeholder="seg">
     <button class="ghost" id="setc">Usar segundos</button>
     <button class="ghost" id="auto"></button>
     <button class="ghost" id="snd"></button>
+  </div>
   </div>
 </div></div>
 
@@ -162,7 +171,7 @@ addEventListener("appinstalled",()=>$("install").classList.add("hidden"));
 $("install").onclick=async()=>{if(dp){dp.prompt();dp=null;$("install").classList.add("hidden")}};
 if(/iphone|ipad/i.test(navigator.userAgent)&&!standalone)$("ios").classList.remove("hidden");
 
-function enter(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("sheet").classList.remove("hidden");render();paintSheet()}
+function enter(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("sheet").classList.remove("hidden");render();paintSheet();fitSheet()}
 if(sessionStorage.getItem("ok")==="1")enter();
 
 /* ---------- pantalla Hoy ---------- */
@@ -225,6 +234,10 @@ $("p15").onclick=()=>{if(tick){end+=15000;beeped=-1}else startTimer(S.rest+15,lb
 $("skip").onclick=stopTimer;
 $("auto").onclick=()=>{S.auto=!S.auto;save();paintSheet()};
 $("snd").onclick=()=>{S.sound=!S.sound;save();paintSheet();if(S.sound)beep(880,.15)};
+$("gear").onclick=()=>{const o=$("sheet").classList.toggle("open");$("gear").setAttribute("aria-expanded",o);fitSheet()};
+function fitSheet(){const sh=$("sheet");document.body.style.paddingBottom=sh.classList.contains("hidden")?"24px":(sh.offsetHeight+24)+"px"}
+if(window.ResizeObserver)new ResizeObserver(fitSheet).observe($("sheet"));
+addEventListener("resize",fitSheet);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tick)loop()});
 
 /* ---------- pestañas: Medidas y Progreso ---------- */
