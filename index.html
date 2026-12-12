@@ -47,6 +47,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-o
 .ex.ok .nm{color:var(--lime)}
 .nm{font-weight:700}
 .rp{color:var(--mute);font-size:14px}
+.wrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.wb{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--silver);color:var(--silver);font-size:20px;font-weight:800;padding:0}
+.wi{width:74px;height:40px;text-align:center;border-radius:10px;border:1.5px solid var(--line);background:#111;color:var(--txt);font-size:17px;font-weight:700;padding:0}
+.wi::placeholder{color:var(--mute);font-weight:400}
 .sets{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .sets button{width:52px;height:46px;border-radius:12px;border:1.5px solid var(--silver);font-weight:800;color:var(--silver)}
 .sets button.on{background:var(--lime);border-color:var(--lime);color:#000}
@@ -104,7 +108,6 @@ input[type=number]{width:96px;padding:10px;border-radius:10px;border:1px solid v
     <p class="sub">Bicicleta 6 a 8 min, movilidad específica y 1 o 2 series livianas de aproximación.</p>
     <div class="chips"><button data-w="360">Bicicleta 6 min</button><button data-w="420">7 min</button><button data-w="480">8 min</button></div>
   </div>
-  <div class="card warn">No peso muerto ni remos inclinados sin apoyo. Usá el apoyo de pecho en el remo T. En hack, Smith y prensas mantené espalda y pelvis estables. Técnica controlada y sin dolor.</div>
   <div class="card" id="push"></div>
   </div>
   <div id="v-med" class="hidden"></div>
@@ -146,9 +149,13 @@ const DN=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
 const PRE=[[30,"30 s"],[45,"45 s"],[60,"1 min"],[90,"1:30"],[120,"2 min"],[180,"3 min"],[300,"5 min"]];
 let S={w:1,done:{},push:{},rest:90,auto:true,sound:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem("migym")||"{}"))}catch(e){}
+if(!S.wt)S.wt={};
 if(!S.M)S.M={items:[["Peso","kg"],["Pecho","cm"],["Cintura","cm"],["Cadera","cm"],["Brazo","cm"],["Muslo","cm"],["Pantorrilla","cm"]],goal:{},log:{}};
 const save=()=>{try{localStorage.setItem("migym",JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
+const fw=v=>String(v).replace(".",",");
+function prevW(w,d,i){for(let x=w-1;x>=1;x--){const v=S.wt[`${x}-${d}-${i}`];if(v!=null)return{v,w:x}}return null}
+const clampW=v=>Math.max(0,Math.min(999,Math.round(v*100)/100));
 let day=new Date().getDay();
 
 /* ---------- login ---------- */
@@ -175,7 +182,6 @@ $("install").onclick=async()=>{if(dp){dp.prompt();dp=null;$("install").classList
 if(/iphone|ipad/i.test(navigator.userAgent)&&!standalone)$("ios").classList.remove("hidden");
 
 function enter(){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("sheet").classList.remove("hidden");render();paintSheet();fitSheet()}
-if(sessionStorage.getItem("ok")==="1")enter();
 
 /* ---------- pantalla Hoy ---------- */
 function render(){
@@ -186,7 +192,9 @@ function render(){
   if(!r.e.length)h+=`<p>Descansá o caminá suave. El reto de flexiones sigue hoy.</p>`;
   r.e.forEach((x,i)=>{
     const k=`${S.w}-${day}-${i}`,n=S.done[k]||0;
-    h+=`<div class="ex ${n>=x[1]?"ok":""}"><div class="nm">${x[0]}</div><div class="rp">${x[1]}×${x[2]||"10–12"}</div><div class="sets">`+
+    h+=`<div class="ex ${n>=x[1]?"ok":""}"><div class="nm">${x[0]}</div><div class="rp">${x[1]}×${x[2]||"10–12"}</div>`+
+      (()=>{const wv=S.wt[k],pv=prevW(S.w,day,i);return `<div class="wrow"><button class="wb" data-wt="${k}" data-s="-1" aria-label="Bajar peso">−</button><input class="wi" inputmode="decimal" data-wt="${k}" value="${wv!=null?fw(wv):""}" placeholder="${pv?fw(pv.v):"kg"}" aria-label="Peso en kg"><span class="rp">kg</span><button class="wb" data-wt="${k}" data-s="1" aria-label="Subir peso">+</button>${pv?`<span class="rp">· Sem ${pv.w}: ${fw(pv.v)} kg</span>`:""}</div>`})()+
+      `<div class="sets">`+
       Array.from({length:x[1]},(_,j)=>`<button data-k="${k}" data-j="${j+1}" class="${n>j?"on":n===j?"nx":""}" aria-label="Serie ${j+1}">${j+1}</button>`).join("")+`</div></div>`;
   });
   $("day").innerHTML=h+"</div>";
@@ -205,9 +213,22 @@ $("day").onclick=e=>{
   const b=e.target.closest("button[data-k]");if(!b)return;
   const k=b.dataset.k,j=+b.dataset.j,cur=S.done[k]||0;
   if(cur===j){S.done[k]=j-1;save();render();return}   // tocar la última serie hecha la desmarca
+  if(S.wt[k]==null){const [w,d,i]=k.split("-").map(Number),p=prevW(w,d,i);if(p)S.wt[k]=p.v}   // si repetís peso, se copia solo
   S.done[k]=j;save();render();
   if(S.auto)startTimer(S.rest,"Descanso");
 };
+$("day").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-wt]");if(!b)return;
+  const k=b.dataset.wt,[w,d,i]=k.split("-").map(Number),p=prevW(w,d,i);
+  const base=S.wt[k]!=null?S.wt[k]:(p?p.v:0);
+  S.wt[k]=clampW(base+(+b.dataset.s)*2.5);save();render();
+});
+$("day").addEventListener("change",e=>{
+  const t=e.target.closest("input[data-wt]");if(!t)return;
+  const v=parseFloat(t.value.replace(",","."));
+  if(t.value.trim()===""||isNaN(v))delete S.wt[t.dataset.wt];else S.wt[t.dataset.wt]=clampW(v);
+  save();render();
+});
 $("warm").onclick=e=>{const w=+e.target.dataset.w;if(w)startTimer(w,"Calentamiento · bicicleta")};
 
 /* ---------- temporizador + sonido ---------- */
@@ -276,6 +297,7 @@ function renderProg(){
  if(!any)h+=`<p class='sub'>Todavía no cargaste medidas. Anotalas en la pestaña Medidas.</p>`;
  $('v-prog').innerHTML=h+'</div>';
 }
+if(sessionStorage.getItem("ok")==="1")enter();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
