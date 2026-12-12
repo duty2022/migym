@@ -152,6 +152,7 @@ let S={w:1,done:{},push:{},rest:90,auto:true,sound:true};
 try{Object.assign(S,JSON.parse(localStorage.getItem("migym")||"{}"))}catch(e){}
 if(!S.wt)S.wt={};
 if(!S.M)S.M={items:[["Peso","kg"],["Pecho","cm"],["Cintura","cm"],["Cadera","cm"],["Brazo","cm"],["Muslo","cm"],["Pantorrilla","cm"]],goal:{},log:{}};
+if(!S.M.start)S.M.start={};
 const save=()=>{try{localStorage.setItem("migym",JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const fw=v=>String(v).replace(".",",");
@@ -269,19 +270,29 @@ addEventListener("resize",fitSheet);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&tick)loop()});
 
 /* ---------- pestañas: Medidas y Progreso ---------- */
+const stage=n=>{const st=S.M.start[n];return Object.keys(S.M.log).sort().filter(d=>S.M.log[d][n]!=null&&(!st||d>=st)).map(d=>S.M.log[d][n])};
+const fd=d=>d.slice(8)+'/'+d.slice(5,7);
 const series=n=>Object.keys(S.M.log).sort().filter(d=>S.M.log[d][n]!=null).map(d=>S.M.log[d][n]);
 function setTab(t){['hoy','med','prog'].forEach(x=>{$('v-'+x).classList.toggle('hidden',x!==t);$('t-'+x).classList.toggle('on',x===t)});if(t==='med')renderMed();if(t==='prog')renderProg()}
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setTab(t)};
 function renderMed(){
  const M=S.M,ds=dkey(0),today=M.log[ds]||{};
  let h=`<div class='card'><h2 style='font-size:20px'>Mis medidas</h2><p class='sub'>Anotá cómo estás hoy y tu meta. Conviene medirte una vez por semana, en las mismas condiciones.</p>`;
- M.items.forEach(([n,u],i)=>{const s=series(n),last=s.length?s[s.length-1]:'—';h+=`<div class='ex'><div class='nm'>${n} <span class='rp'>(${u})</span></div><div class='rp'>Última: ${last}. Meta: ${M.goal[n]??'—'}</div><div class='row' style='margin-top:8px'><input type='number' step='0.1' inputmode='decimal' data-v='${i}' placeholder='Hoy' value='${today[n]??''}'><input type='number' step='0.1' inputmode='decimal' data-g='${i}' placeholder='Meta' value='${M.goal[n]??''}'></div></div>`});
+ M.items.forEach(([n,u],i)=>{const s=series(n),last=s.length?s[s.length-1]:'—';h+=`<div class='ex'><div class='nm'>${n} <span class='rp'>(${u})</span></div><div class='rp'>Última: ${last}. Meta: ${M.goal[n]??'—'}</div><div class='row' style='margin-top:8px'><input type='number' step='0.1' inputmode='decimal' data-v='${i}' placeholder='Hoy' value='${today[n]??''}'><input type='number' step='0.1' inputmode='decimal' data-g='${i}' placeholder='Meta' value='${M.goal[n]??''}'></div><div class='row' style='margin-top:8px'><button class='ghost' data-ns='${i}'>Nueva etapa</button><span class='rp'>${M.start[n]?'Etapa desde '+fd(M.start[n]):''}</span></div></div>`});
  h+=`<button class='btn' id='msave' style='width:100%;margin-top:12px'>Guardar medidas de hoy</button><p class='sub' id='mmsg'></p></div><div class='card'><div class='nm'>Agregar otra medida</div><div class='row' style='margin-top:8px'><input type='text' id='nn' placeholder='Ej. Espalda' style='flex:1;width:auto'><input type='text' id='nu' value='cm' style='width:64px'><button class='ghost' id='nadd'>Agregar</button></div></div>`;
  $('v-med').innerHTML=h;
- $('msave').onclick=()=>{const L=M.log[ds]=M.log[ds]||{};
+ const saveInputs=()=>{const L=M.log[ds]=M.log[ds]||{};
   document.querySelectorAll('[data-v]').forEach(el=>{const v=parseFloat(el.value),n=M.items[+el.dataset.v][0];if(!isNaN(v))L[n]=v});
   document.querySelectorAll('[data-g]').forEach(el=>{const v=parseFloat(el.value),n=M.items[+el.dataset.g][0];if(!isNaN(v))M.goal[n]=v});
-  save();renderMed();$('mmsg').textContent='Guardado ✔'};
+  save()};
+ $('msave').onclick=()=>{saveInputs();renderMed();$('mmsg').textContent='Guardado ✔'};
+ document.querySelectorAll('[data-ns]').forEach(b=>b.onclick=()=>{
+  saveInputs();
+  const [n,u]=M.items[+b.dataset.ns],dates=Object.keys(M.log).sort().filter(d=>M.log[d][n]!=null);
+  if(!dates.length){$('mmsg').textContent='Primero cargá una medida de '+n+'.';return}
+  const dl=dates[dates.length-1],val=M.log[dl][n];
+  if(!confirm(`¿Empezar una nueva etapa en ${n}?\n\nTu punto de partida pasa a ser ${String(val).replace('.',',')} ${u} y el porcentaje vuelve a 0% con tu meta (${M.goal[n]!=null?String(M.goal[n]).replace('.',','):'sin meta'}). El historial se conserva.`))return;
+  M.start[n]=dl;save();renderMed();$('mmsg').textContent='Nueva etapa de '+n+' ✔'});
  $('nadd').onclick=()=>{const n=$('nn').value.trim(),u=$('nu').value.trim()||'cm';if(n&&!M.items.some(x=>x[0]===n)){M.items.push([n,u]);save();renderMed()}};
 }
 function pesosHTML(){
@@ -314,11 +325,11 @@ function renderProg(){
  let c=0;for(let i=0;i<28;i++)if(S.push[dkey(-i)])c++;
  h+=`<div class='ex'><div class='nm'>Flexiones</div><div class='rp'>${c} de los últimos 28 días. Racha actual: ${streak()}.</div></div></div>${pesosHTML()}<div class='card'><h2 style='font-size:20px'>Medidas</h2>`;
  let any=false;
- S.M.items.forEach(([n,u])=>{const s=series(n),g=S.M.goal[n];if(!s.length&&g==null)return;any=true;const a=s[0],b=s[s.length-1];
+ S.M.items.forEach(([n,u])=>{const all=series(n),s=stage(n),g=S.M.goal[n];if(!all.length&&g==null)return;any=true;const a=s[0],b=s[s.length-1];
   const line=s.length?`${a} → ${b} ${u}`:'Sin registros';let bar='';
   if(s.length&&g!=null&&g!==a){const p=Math.max(0,Math.min(100,Math.round((b-a)/(g-a)*100)));bar=`<div class='bar'><b style='width:${p}%'></b></div><div class='rp'>${p}% hacia la meta de ${g} ${u}</div>`}else if(g!=null)bar=`<div class='rp'>Meta: ${g} ${u}</div>`;
   const dl=s.length>1?(b-a>0?'+':'')+(Math.round((b-a)*10)/10):'';
-  h+=`<div class='ex'><div class='row'><div class='nm' style='flex:1'>${n}</div><div class='nm' style='color:var(--lime)'>${line}</div></div>${bar}<div class='rp'>${s.length>1?'Cambio: '+dl+' '+u+'. ':''}Registros: ${s.slice(-6).join(', ')||'ninguno'}</div></div>`});
+  h+=`<div class='ex'><div class='row'><div class='nm' style='flex:1'>${n}</div><div class='nm' style='color:var(--lime)'>${line}</div></div>${bar}<div class='rp'>${S.M.start[n]?'Etapa desde '+fd(S.M.start[n])+'. ':''}${s.length>1?'Cambio: '+dl+' '+u+'. ':''}Registros: ${all.slice(-6).join(', ')||'ninguno'}</div></div>`});
  if(!any)h+=`<p class='sub'>Todavía no cargaste medidas. Anotalas en la pestaña Medidas.</p>`;
  $('v-prog').innerHTML=h+'</div>';
 }
