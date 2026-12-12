@@ -47,6 +47,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-o
 .ex.ok .nm{color:var(--lime)}
 .nm{font-weight:700}
 .rp{color:var(--mute);font-size:14px}
+.done-b{background:var(--lime);color:#000;font-weight:800;border-radius:10px;padding:10px 12px;margin:10px 0 0}
 .wrow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
 .wb{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--silver);color:var(--silver);font-size:20px;font-weight:800;padding:0}
 .wi{width:74px;height:40px;text-align:center;border-radius:10px;border:1.5px solid var(--line);background:#111;color:var(--txt);font-size:17px;font-weight:700;padding:0}
@@ -155,6 +156,7 @@ const save=()=>{try{localStorage.setItem("migym",JSON.stringify(S))}catch(e){}};
 const $=id=>document.getElementById(id);
 const fw=v=>String(v).replace(".",",");
 function prevW(w,d,i){for(let x=w-1;x>=1;x--){const v=S.wt[`${x}-${d}-${i}`];if(v!=null)return{v,w:x}}return null}
+const dayDone=(w,d)=>R[d].e.length>0&&R[d].e.every((x,i)=>(S.done[`${w}-${d}-${i}`]||0)>=x[1]);
 const clampW=v=>Math.max(0,Math.min(999,Math.round(v*100)/100));
 let day=new Date().getDay();
 
@@ -186,9 +188,10 @@ function enter(){$("login").classList.add("hidden");$("app").classList.remove("h
 /* ---------- pantalla Hoy ---------- */
 function render(){
   $("weeks").innerHTML=[1,2,3,4].map(w=>`<button data-w="${w}" class="${S.w===w?"on":""}">Sem ${w}</button>`).join("");
-  $("days").innerHTML=[1,2,3,4,5,6,0].map(d=>`<button data-d="${d}" class="${day===d?"on":""}">${DN[d]}</button>`).join("");
+  $("days").innerHTML=[1,2,3,4,5,6,0].map(d=>`<button data-d="${d}" class="${day===d?"on":""}">${DN[d]}${dayDone(S.w,d)?" ✔":""}</button>`).join("");
   const r=R[day];
   let h=`<div class="card"><h2>${r.n}</h2><p class="sub">${r.s}</p>`+(r.e.length?'<p class="sub" style="color:var(--silver)">Tocá cada serie cuando la termines: ahí arranca el descanso. La resaltada es la que sigue.</p>':'');
+  if(dayDone(S.w,day))h+=`<div class="done-b">✔ Rutina de hoy completa. ¡Buen trabajo!</div>`;
   if(!r.e.length)h+=`<p>Descansá o caminá suave. El reto de flexiones sigue hoy.</p>`;
   r.e.forEach((x,i)=>{
     const k=`${S.w}-${day}-${i}`,n=S.done[k]||0;
@@ -215,6 +218,7 @@ $("day").onclick=e=>{
   if(cur===j){S.done[k]=j-1;save();render();return}   // tocar la última serie hecha la desmarca
   if(S.wt[k]==null){const [w,d,i]=k.split("-").map(Number),p=prevW(w,d,i);if(p)S.wt[k]=p.v}   // si repetís peso, se copia solo
   S.done[k]=j;save();render();
+  {const [w,d]=k.split("-").map(Number);if(dayDone(w,d)){stopTimer();$("lbl").textContent="¡Rutina completa! ✔";if(navigator.vibrate)navigator.vibrate([200,100,200,100,400]);return}}
   if(S.auto)startTimer(S.rest,"Descanso");
 };
 $("day").addEventListener("click",e=>{
@@ -280,6 +284,27 @@ function renderMed(){
   save();renderMed();$('mmsg').textContent='Guardado ✔'};
  $('nadd').onclick=()=>{const n=$('nn').value.trim(),u=$('nu').value.trim()||'cm';if(n&&!M.items.some(x=>x[0]===n)){M.items.push([n,u]);save();renderMed()}};
 }
+function pesosHTML(){
+ const m={};
+ [1,2,3,4,5,6].forEach(d=>R[d].e.forEach((x,i)=>{for(let w=1;w<=4;w++){const v=S.wt[`${w}-${d}-${i}`];if(v!=null){const o=m[x[0]]||(m[x[0]]={});o[w]=Math.max(o[w]||0,v)}}}));
+ const names=Object.keys(m);
+ let h=`<div class='card'><h2 style='font-size:20px'>Pesos</h2><p class='sub'>Peso más alto de cada ejercicio, por semana. ▲ marca una mejora.</p>`;
+ if(!names.length)return h+`<p class='sub'>Todavía no cargaste pesos. Anotalos en cada ejercicio, en la pestaña Hoy.</p></div>`;
+ names.forEach(n=>{
+  const o=m[n];let best=0,first=null,last=null,cells=[];
+  for(let w=1;w<=4;w++){
+   const v=o[w];
+   if(v==null){cells.push(`<span>S${w} —</span>`);continue}
+   const up=best>0&&v>best;
+   cells.push(up?`<span style='color:var(--lime);font-weight:700'>S${w} ${fw(v)} ▲</span>`:`<span>S${w} ${fw(v)}</span>`);
+   best=Math.max(best,v);if(first==null)first=v;last=v;
+  }
+  const df=Math.round((last-first)*100)/100;
+  const txt=Object.keys(o).length<2?"":(df>0?`+${fw(df)} kg desde la primera carga`:df<0?`${fw(df)} kg desde la primera carga`:"Sin cambios desde la primera carga");
+  h+=`<div class='ex'><div class='row'><div class='nm' style='flex:1'>${n}</div><div class='nm' style='color:var(--lime)'>${fw(best)} kg</div></div><div class='rp'>${cells.join(" · ")}</div>${txt?`<div class='rp'>${txt}</div>`:""}</div>`;
+ });
+ return h+"</div>";
+}
 function renderProg(){
  let h=`<div class='card'><h2 style='font-size:20px'>Entrenamientos</h2><p class='sub'>Series completadas por semana y por día.</p>`;
  [1,2,3,4].forEach(w=>{let dn=0,tt=0,pd=[];
@@ -287,7 +312,7 @@ function renderProg(){
   const p=Math.round(dn/tt*100);
   h+=`<div class='ex'><div class='row'><div class='nm' style='flex:1'>Semana ${w}${w===S.w?' (actual)':''}</div><div class='big' style='font-size:22px'>${p}%</div></div><div class='bar'><b style='width:${p}%'></b></div><div class='rp'>${pd.join(', ')}</div></div>`});
  let c=0;for(let i=0;i<28;i++)if(S.push[dkey(-i)])c++;
- h+=`<div class='ex'><div class='nm'>Flexiones</div><div class='rp'>${c} de los últimos 28 días. Racha actual: ${streak()}.</div></div></div><div class='card'><h2 style='font-size:20px'>Medidas</h2>`;
+ h+=`<div class='ex'><div class='nm'>Flexiones</div><div class='rp'>${c} de los últimos 28 días. Racha actual: ${streak()}.</div></div></div>${pesosHTML()}<div class='card'><h2 style='font-size:20px'>Medidas</h2>`;
  let any=false;
  S.M.items.forEach(([n,u])=>{const s=series(n),g=S.M.goal[n];if(!s.length&&g==null)return;any=true;const a=s[0],b=s[s.length-1];
   const line=s.length?`${a} → ${b} ${u}`:'Sin registros';let bar='';
